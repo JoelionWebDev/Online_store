@@ -1,12 +1,13 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { PAGE_SIZE, getShops } from "@/lib/shops";
 import { isConfigured } from "@/lib/supabase";
-import { ShopCard } from "@/components/Cards";
-import { ShopsNearYou, StatePicker } from "@/components/Location";
+import ShopsBrowser from "@/components/ShopsBrowser";
+import { StatePicker } from "@/components/Location";
 
-// This page reads searchParams (pagination) and fetches live shop data per
-// request, so it is allowed to block navigation (no static shell).
-export const instant = false;
+// Fully static: shop data loads in the browser (see ShopsBrowser), so the
+// homepage costs zero Netlify function invocations. The build validates
+// this — adding any request-time server data here fails the build.
+export const ensureStatic = "navigation";
 
 function CheckIcon({ className }: { className?: string }) {
   return (
@@ -83,16 +84,7 @@ const STEPS = [
   },
 ];
 
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string; state?: string }>;
-}) {
-  const params = await searchParams;
-  const page = Math.max(1, Number(params.page ?? 1) || 1);
-  const stateFilter = params.state || undefined;
-  const { shops, totalPages, total } = await getShops(page, stateFilter);
-
+export default function Home() {
   return (
     <div>
       {/* Demo-mode banner: shown only when Supabase is not connected. */}
@@ -266,73 +258,16 @@ export default async function Home({
         <StatePicker />
       </section>
 
-      {/* Shops in your state (client-side, from the saved state) */}
-      <ShopsNearYou shops={shops} />
-
-      {/* All shops */}
-      <section id="shops" className="mx-auto max-w-6xl px-4 pt-12">
-        <p className="text-xs font-black tracking-[0.18em] text-[#2563eb]">
-          FEATURED SHOPS
-        </p>
-        <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-          Shops on the marketplace
-        </h2>
-        <p className="mt-2 text-slate-600">
-          {total} shop{total === 1 ? "" : "s"} on the marketplace — every one
-          owned by a registered seller.
-        </p>
-        {shops.length === 0 ? (
-          <div className="mt-6 rounded-[1.5rem] border border-dashed border-blue-200 bg-gradient-to-br from-blue-50 to-white p-8 text-center shadow-card">
-            <p className="font-display text-lg font-extrabold text-slate-900">
-              No shops here yet.
-            </p>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
-              Be the first seller in this marketplace — open your free shop
-              today.
-            </p>
-            <Link
-              href="/auth/signup"
-              className="mt-5 inline-block rounded-full bg-gradient-to-r from-[#2563eb] to-[#1d4ed8] px-6 py-3 text-sm font-black text-white shadow-lg shadow-blue-600/30 transition hover:-translate-y-0.5"
-            >
-              Open a free shop
-            </Link>
-          </div>
-        ) : (
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {shops.map((shop) => (
-              <ShopCard key={shop.id} shop={shop} />
-            ))}
-          </div>
-        )}
-
-        {/* Pagination — 12 shops per page max, never load everything at once */}
-        {totalPages > 1 && (
-          <nav className="mt-10 flex items-center justify-center gap-2 text-sm font-bold">
-            {page > 1 && (
-              <Link
-                href={`/?page=${page - 1}`}
-                className="rounded-full border border-slate-300 bg-white px-5 py-2.5 shadow-sm transition hover:border-[#2563eb] hover:text-[#2563eb]"
-              >
-                ← Previous
-              </Link>
-            )}
-            <span className="rounded-full bg-blue-50 px-4 py-2.5 text-[#2563eb] ring-1 ring-blue-100">
-              Page {page} of {totalPages}
-            </span>
-            {page < totalPages && (
-              <Link
-                href={`/?page=${page + 1}`}
-                className="rounded-full border border-slate-300 bg-white px-5 py-2.5 shadow-sm transition hover:border-[#2563eb] hover:text-[#2563eb]"
-              >
-                Next →
-              </Link>
-            )}
-          </nav>
-        )}
-        <p className="mt-4 text-center text-xs text-slate-400">
-          Showing page {page} ({shops.length} of {total} shops, {PAGE_SIZE} per page)
-        </p>
-      </section>
+      {/* Shops list (client-side fetch, inside ShopsBrowser) */}
+      <Suspense
+        fallback={
+          <section className="mx-auto max-w-6xl px-4 pt-12">
+            <p className="text-slate-600">Loading shops…</p>
+          </section>
+        }
+      >
+        <ShopsBrowser />
+      </Suspense>
 
       {/* How it works */}
       <section id="how-it-works" className="mx-auto max-w-6xl px-4 pb-16 pt-16">
