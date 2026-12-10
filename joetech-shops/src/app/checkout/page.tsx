@@ -1,14 +1,21 @@
-import CheckoutForm from "./CheckoutForm";
+import { Suspense } from "react";
+import CheckoutPageClient from "./CheckoutPageClient";
 
-// Server wrapper: reads the product id from the URL and passes it to the
-// client form. Allowed to block navigation (no static shell).
-export const instant = false;
-
-export default async function CheckoutPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ product?: string }>;
-}) {
-  const { product } = await searchParams;
-  return <CheckoutForm productId={product ?? ""} />;
+// Static shell: the product id is read in the browser (see
+// CheckoutPageClient), so this route costs zero Netlify function
+// invocations. CheckoutForm itself is unchanged.
+export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-gradient-to-b from-blue-50 via-white to-white px-4 py-16">
+          <p className="mx-auto max-w-lg text-center text-slate-600">
+            Loading checkout…
+          </p>
+        </div>
+      }
+    >
+      <CheckoutPageClient />
+    </Suspense>
+  );
 }
